@@ -7,6 +7,7 @@ import QuestionDisplay from "./QuestionDisplay";
 import CodeEditor from "./CodeEditor";
 import Timer from "./Timer";
 import FeedbackDisplay from "./FeedbackDisplay";
+import { useClaudeEvaluation } from "@/hooks/useClaudeEvaluation";
 
 interface Question {
   id: number;
@@ -38,6 +39,14 @@ const InterviewSession = ({
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({});
   const [showFeedback, setShowFeedback] = useState(false);
   const [timerRunning, setTimerRunning] = useState(true);
+
+  const {
+    evaluate,
+    result: evaluationResult,
+    loading: evaluationLoading,
+    error: evaluationError,
+    reset: resetEvaluation,
+  } = useClaudeEvaluation();
 
   // Mock questions data - in a real app this would come from an API
   const mockQuestions: Question[] = [
@@ -97,16 +106,29 @@ System.out.println(a.equals(b)); // ?',
   const handleTimeUp = () => {
     setTimerRunning(false);
     setShowFeedback(true);
+    evaluate({
+      questionText: currentQuestion.text,
+      userAnswer: userAnswers[currentQuestion.id] || "",
+      idealAnswer: currentQuestion.idealAnswer,
+      difficulty: currentQuestion.difficulty,
+    });
   };
 
   // Handle submitting an answer
   const handleSubmitAnswer = () => {
     setTimerRunning(false);
     setShowFeedback(true);
+    evaluate({
+      questionText: currentQuestion.text,
+      userAnswer: userAnswers[currentQuestion.id] || "",
+      idealAnswer: currentQuestion.idealAnswer,
+      difficulty: currentQuestion.difficulty,
+    });
   };
 
   // Handle moving to the next question
   const handleNextQuestion = () => {
+    resetEvaluation();
     if (currentQuestionIndex < mockQuestions.length - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
       setShowFeedback(false);
@@ -229,19 +251,22 @@ System.out.println(a.equals(b)); // ?',
             questionText={currentQuestion.text}
             userAnswer={userAnswers[currentQuestion.id] || ""}
             idealAnswer={currentQuestion.idealAnswer}
-            feedbackScore={75} // This would be calculated based on answer quality
-            feedbackText="La tua risposta copre alcuni punti chiave ma potrebbe essere più completa. Considera di spiegare meglio come i concetti funzionano in diversi scenari."
-            strengths={[
-              "Buona comprensione dei concetti di base",
-              "Spiegazione chiara delle differenze principali",
-            ]}
-            weaknesses={[
-              "Potresti fornire esempi più specifici",
-              "Mancano alcuni casi limite o eccezioni",
-              "Considera le implicazioni di performance",
-            ]}
+            feedbackScore={evaluationResult?.score ?? 0}
+            feedbackText={evaluationResult?.feedbackText ?? ""}
+            strengths={evaluationResult?.strengths ?? []}
+            weaknesses={evaluationResult?.weaknesses ?? []}
+            isLoading={evaluationLoading}
+            evaluationError={evaluationError}
             onNext={handleNextQuestion}
-            onReview={() => {}} // Would implement detailed review functionality
+            onReview={() => {}}
+            onRetry={() =>
+              evaluate({
+                questionText: currentQuestion.text,
+                userAnswer: userAnswers[currentQuestion.id] || "",
+                idealAnswer: currentQuestion.idealAnswer,
+                difficulty: currentQuestion.difficulty,
+              })
+            }
           />
         )}
 
